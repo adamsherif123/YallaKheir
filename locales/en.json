@@ -112,5 +112,75 @@
     "confirmPauseBody": "No charges will happen until you resume.",
     "confirmYes": "Yes, cancel",
     "confirmBack": "Never mind"
+  },
+  "givingTypes": {
+    "sadaqah": "Sadaqah",
+    "sadaqah_jariya": "Sadaqah Jariya",
+    "zakat": "Zakat"
+  },
+  "impact": {
+    "totalDonated": "Total donated",
+    "donationCount": "{{count}} donations",
+    "historyTitle": "Donation history",
+    "completedTitle": "Completed cases",
+    "unknownCase": "Unknown case"
+  },
+  "receipt": {
+    "title": "Receipt",
+    "notFoundTitle": "Receipt not found",
+    "notFoundBody": "This receipt may be unavailable or has been removed.",
+    "receiptNo": "Receipt number",
+    "caseLabel": "Case",
+    "amountLabel": "Amount",
+    "dateLabel": "Date",
+    "methodLabel": "Payment method",
+    "statusLabel": "Status",
+    "zakatNote": "Part of zakat calculation {{id}}",
+    "recurringNote": "From recurring plan {{id}}",
+    "download": "Download / Share receipt",
+    "statusValues": {
+      "pending": "Pending",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "refunded": "Refunded"
+    }
+  },
+  "profile": {
+    "memberSince": "Member since {{date}}",
+    "languageTitle": "Language",
+    "languageArabicName": "العربية",
+    "languageEnglishName": "English",
+    "languageRestartNote": "Changing language may require an app restart to fully update text direction.",
+    "appearanceTitle": "Appearance",
+    "darkMode": "Dark mode",
+    "paymentMethodsTitle": "Payment methods",
+    "addPaymentMethod": "Add payment method",
+    "notificationsTitle": "Notifications",
+    "notifNewCase": "New case each month",
+    "notifReceipts": "Donation receipts",
+    "notifZakatReminders": "Zakat reminders",
+    "signOut": "Sign out"
+  },
+  "onboarding": {
+    "slide1Title": "One featured case each month",
+    "slide1Body": "We choose one trusted case that needs your support each month.",
+    "slide2Title": "100% passes through to the case",
+    "slide2Body": "No cuts — your full donation reaches the case.",
+    "slide3Title": "Verified by registered NGOs",
+    "slide3Body": "Every case is overseen by a registered, vetted NGO.",
+    "skip": "Skip",
+    "next": "Next",
+    "getStarted": "Get started"
+  },
+  "auth": {
+    "signInTitle": "Sign in",
+    "signUpTitle": "Sign up",
+    "phoneLabel": "Phone number",
+    "emailLabel": "Email",
+    "continueButton": "Continue",
+    "noAccountPrompt": "Don't have an account?",
+    "haveAccountPrompt": "Already have an account?",
+    "signUpLink": "Sign up",
+    "signInLink": "Sign in"
   }
 }

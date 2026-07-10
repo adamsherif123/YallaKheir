@@ -2,11 +2,11 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Text } from './Text';
-import type { Category } from '@/lib/types';
-import { categoryColors, radius, spacing } from '@/theme/tokens';
+import type { Category, GivingType } from '@/lib/types';
+import { categoryColors, givingTypeColors, radius, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
-export type BadgeVariant = 'neutral' | 'category' | 'zakat' | 'status';
+export type BadgeVariant = 'neutral' | 'category' | 'zakat' | 'status' | 'givingType';
 export type BadgeStatus = 'pending' | 'succeeded' | 'failed' | 'refunded';
 
 export type BadgeProps = {
@@ -16,6 +16,8 @@ export type BadgeProps = {
   category?: Category;
   /** Required when variant is 'status'. */
   status?: BadgeStatus;
+  /** Required when variant is 'givingType'. */
+  givingType?: GivingType;
   icon?: ReactNode;
 };
 
@@ -26,7 +28,7 @@ export type BadgeProps = {
 // Background is the semantic color at low opacity (derived at runtime from
 // the token value, not a new hex constant) so we never need a full palette
 // of "onX" background tokens — the text keeps the full-strength color.
-export function Badge({ label, variant = 'neutral', category, status, icon }: BadgeProps) {
+export function Badge({ label, variant = 'neutral', category, status, givingType, icon }: BadgeProps) {
   const { colors } = useTheme();
 
   let backgroundColor: string = colors.bgSurface;
@@ -41,6 +43,21 @@ export function Badge({ label, variant = 'neutral', category, status, icon }: Ba
     // Never use `accent` itself as a text color (2.04:1 on light bg) —
     // accentText is the darkened, readable variant. See theme/tokens.ts.
     textColor = colors.accentText;
+  } else if (variant === 'givingType' && givingType) {
+    // All three giving types (sadaqah / sadaqah_jariya / zakat) render
+    // through this exact same branch shape — only the color source
+    // differs, and even that difference is just "gold is a token, the
+    // other two are fixed hex" for the same accent-contrast reason the
+    // 'zakat' variant above already exists. Never three inconsistent
+    // treatments again.
+    if (givingType === 'zakat') {
+      backgroundColor = `${colors.accent}22`;
+      textColor = colors.accentText;
+    } else {
+      const base = givingTypeColors[givingType];
+      backgroundColor = `${base}22`;
+      textColor = base;
+    }
   } else if (variant === 'status' && status) {
     const statusColor =
       status === 'succeeded'

@@ -112,5 +112,75 @@
     "confirmPauseBody": "لن يتم خصم أي مبلغ حتى تستأنف الخطة.",
     "confirmYes": "نعم، إلغاء",
     "confirmBack": "تراجع"
+  },
+  "givingTypes": {
+    "sadaqah": "صدقة",
+    "sadaqah_jariya": "صدقة جارية",
+    "zakat": "زكاة"
+  },
+  "impact": {
+    "totalDonated": "إجمالي التبرعات",
+    "donationCount": "{{count}} تبرعات",
+    "historyTitle": "سجل التبرعات",
+    "completedTitle": "قضايا مكتملة",
+    "unknownCase": "قضية غير معروفة"
+  },
+  "receipt": {
+    "title": "الإيصال",
+    "notFoundTitle": "لم يتم العثور على الإيصال",
+    "notFoundBody": "قد يكون هذا الإيصال غير متاح أو تم حذفه.",
+    "receiptNo": "رقم الإيصال",
+    "caseLabel": "القضية",
+    "amountLabel": "المبلغ",
+    "dateLabel": "التاريخ",
+    "methodLabel": "طريقة الدفع",
+    "statusLabel": "الحالة",
+    "zakatNote": "جزء من احتساب الزكاة رقم {{id}}",
+    "recurringNote": "من خطة التبرع الشهري رقم {{id}}",
+    "download": "تحميل / مشاركة الإيصال",
+    "statusValues": {
+      "pending": "قيد الانتظار",
+      "succeeded": "ناجحة",
+      "failed": "فشلت",
+      "refunded": "مستردة"
+    }
+  },
+  "profile": {
+    "memberSince": "عضو منذ {{date}}",
+    "languageTitle": "اللغة",
+    "languageArabicName": "العربية",
+    "languageEnglishName": "English",
+    "languageRestartNote": "قد يتطلب تغيير اللغة إعادة تشغيل التطبيق لتحديث اتجاه النص بالكامل.",
+    "appearanceTitle": "المظهر",
+    "darkMode": "الوضع الداكن",
+    "paymentMethodsTitle": "طرق الدفع",
+    "addPaymentMethod": "إضافة طريقة دفع",
+    "notificationsTitle": "الإشعارات",
+    "notifNewCase": "قضية جديدة كل شهر",
+    "notifReceipts": "إيصالات التبرعات",
+    "notifZakatReminders": "تذكيرات الزكاة",
+    "signOut": "تسجيل الخروج"
+  },
+  "onboarding": {
+    "slide1Title": "قضية واحدة مميزة كل شهر",
+    "slide1Body": "نختار قضية موثوقة تحتاج دعمكم كل شهر.",
+    "slide2Title": "100% تصل إلى القضية",
+    "slide2Body": "لا خصومات — تبرعك بالكامل يصل لصاحب القضية.",
+    "slide3Title": "موثّق من جمعيات مسجّلة",
+    "slide3Body": "كل قضية تشرف عليها جمعية خيرية مسجّلة ومعتمدة.",
+    "skip": "تخطي",
+    "next": "التالي",
+    "getStarted": "ابدأ الآن"
+  },
+  "auth": {
+    "signInTitle": "تسجيل الدخول",
+    "signUpTitle": "إنشاء حساب",
+    "phoneLabel": "رقم الهاتف",
+    "emailLabel": "البريد الإلكتروني",
+    "continueButton": "متابعة",
+    "noAccountPrompt": "ليس لديك حساب؟",
+    "haveAccountPrompt": "لديك حساب بالفعل؟",
+    "signUpLink": "إنشاء حساب",
+    "signInLink": "تسجيل الدخول"
   }
 }

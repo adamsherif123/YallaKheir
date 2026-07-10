@@ -1,5 +1,5 @@
 import type { Locale } from '@/lib/format';
-import type { Category } from '@/lib/types';
+import type { Category, GivingType } from '@/lib/types';
 
 export type ColorScheme = {
   bg: string;
@@ -97,6 +97,16 @@ export const categoryColors: Record<Category, string> = {
   housing: '#755EBA',
   'debt-relief': '#339991',
   orphans: '#C0599D',
+};
+
+// Mode-independent, like categoryColors above. 'zakat' is deliberately
+// absent here — Badge resolves zakat's giving-type color from the
+// accent/accentText tokens instead, so it stays theme-aware and never
+// uses accent itself as text (see components/Badge.tsx). Invented for
+// this session; no source design assigned donation-type colors.
+export const givingTypeColors: Record<Exclude<GivingType, 'zakat'>, string> = {
+  sadaqah: '#3D7FA6',
+  sadaqah_jariya: '#8659A6',
 };
 
 export const spacing = {
