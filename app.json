@@ -3,11 +3,13 @@
     "name": "yallaakheir",
     "slug": "yallaakheir",
     "version": "1.0.0",
+    "scheme": "yallakheir",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.anonymous.yallaakheir"
     },
     "android": {
       "adaptiveIcon": {
@@ -20,6 +22,14 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-status-bar",
+      "expo-router",
+      "expo-splash-screen",
+      "expo-font",
+      "expo-localization",
+      "expo-image"
+    ]
   }
 }

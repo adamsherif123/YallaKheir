@@ -1,0 +1,50 @@
+{
+  "tabs": {
+    "home": "الرئيسية",
+    "zakat": "الزكاة",
+    "impact": "الأثر",
+    "profile": "الملف الشخصي"
+  },
+  "common": {
+    "zakatEligible": "مؤهل للزكاة",
+    "back": "رجوع"
+  },
+  "categories": {
+    "medical": "طبي",
+    "food": "غذاء",
+    "water": "مياه",
+    "education": "تعليم",
+    "housing": "سكن",
+    "debt-relief": "سداد ديون",
+    "orphans": "أيتام"
+  },
+  "home": {
+    "thisMonthsCase": "قضية هذا الشهر",
+    "donateNow": "تبرع الآن",
+    "giveMonthly": "تبرع شهريًا",
+    "verifiedBy": "موثّق من قِبل {{name}}",
+    "ofGoal": "من {{amount}}",
+    "donorsCount": "{{count}} متبرع",
+    "whereYourMoneyGoes": "إلى أين تذهب أموالك",
+    "goesToCase": "100% للقضية",
+    "goesToCaseSub": "تصل تبرعاتكم كاملة لصاحب القضية",
+    "verifiedNgos": "جمعيات موثّقة",
+    "verifiedNgosSub": "كل الجمعيات مسجّلة ومعتمدة",
+    "transparentReports": "تقارير شفافة",
+    "transparentReportsSub": "تتبّع أثر تبرعك خطوة بخطوة",
+    "moreCases": "المزيد من القضايا",
+    "all": "الكل",
+    "percentFunded": "{{percent}} تم تمويله"
+  },
+  "caseDetail": {
+    "notFoundTitle": "لم يتم العثور على القضية",
+    "notFoundBody": "قد تكون هذه القضية غير متاحة أو تم حذفها.",
+    "story": "القصة",
+    "budgetBreakdown": "تفاصيل الميزانية",
+    "total": "الإجمالي",
+    "outcomeTitle": "النتيجة",
+    "custom": "مخصص",
+    "donate": "تبرع",
+    "quickAmount": "اختر مبلغًا"
+  }
+}

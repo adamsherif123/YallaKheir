@@ -1,0 +1,50 @@
+{
+  "tabs": {
+    "home": "Home",
+    "zakat": "Zakat",
+    "impact": "Impact",
+    "profile": "Profile"
+  },
+  "common": {
+    "zakatEligible": "Zakat eligible",
+    "back": "Back"
+  },
+  "categories": {
+    "medical": "Medical",
+    "food": "Food",
+    "water": "Water",
+    "education": "Education",
+    "housing": "Housing",
+    "debt-relief": "Debt relief",
+    "orphans": "Orphans"
+  },
+  "home": {
+    "thisMonthsCase": "This month's case",
+    "donateNow": "Donate now",
+    "giveMonthly": "Give monthly",
+    "verifiedBy": "Verified by {{name}}",
+    "ofGoal": "of {{amount}}",
+    "donorsCount": "{{count}} donors",
+    "whereYourMoneyGoes": "Where your money goes",
+    "goesToCase": "100% to the case",
+    "goesToCaseSub": "Your donation reaches the case in full",
+    "verifiedNgos": "Verified NGOs",
+    "verifiedNgosSub": "Every NGO is registered and vetted",
+    "transparentReports": "Transparent reports",
+    "transparentReportsSub": "Track your donation's impact step by step",
+    "moreCases": "More cases",
+    "all": "All",
+    "percentFunded": "{{percent}} funded"
+  },
+  "caseDetail": {
+    "notFoundTitle": "Case not found",
+    "notFoundBody": "This case may be unavailable or has been removed.",
+    "story": "Story",
+    "budgetBreakdown": "Budget breakdown",
+    "total": "Total",
+    "outcomeTitle": "Outcome",
+    "custom": "Custom",
+    "donate": "Donate",
+    "quickAmount": "Choose an amount"
+  }
+}
