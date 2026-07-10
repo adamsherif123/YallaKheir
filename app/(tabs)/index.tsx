@@ -123,7 +123,7 @@ export default function HomeScreen() {
             <Button variant="primary" fullWidth onPress={() => console.log('TODO(Session 4): donate now')}>
               {t('home.donateNow')}
             </Button>
-            <Button variant="secondary" fullWidth onPress={() => console.log('TODO(Session 4): give monthly')}>
+            <Button variant="secondary" fullWidth onPress={() => router.push('/give-monthly')}>
               {t('home.giveMonthly')}
             </Button>
           </View>
