@@ -1,5 +1,5 @@
 import { Info } from 'lucide-react-native';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -91,32 +91,36 @@ export default function ZakatScreen() {
     [goldGramsOwned, silverGramsOwned, cash, investments, moneyOwedToYou, debtsYouOwe, basis],
   );
 
-  const totalAllocated = useMemo(() => sumPiastres(Object.values(allocations)), [allocations]);
-
-  // If the underlying zakatDue shrinks below what's already allocated
-  // (e.g. the user reduces an input after allocating), the split would
-  // otherwise silently exceed the new total. Reset rather than partially
-  // and confusingly rescale. React's own "adjust state during render"
-  // pattern (comparing against a ref) is unavailable here — this
-  // project's React Compiler forbids reading/writing refs during render
-  // entirely (react-hooks/refs), so an effect is the only sanctioned
-  // place left to synchronize this derived correction. Matches the same
-  // justified-effect-setState pattern already used in
-  // components/AnimatedCounter.tsx for its reduce-motion sync.
-  useEffect(() => {
-    if (totalAllocated > result.zakatDue) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- see comment above
-      setAllocations({});
-      setAllocationText({});
+  // `allocations` holds exactly what the user typed, never clamped or
+  // reset — the same clamp-on-read discipline ProgressBar already uses
+  // for its 0..1 value. The EFFECTIVE (displayed/counted) allocation per
+  // case is derived here at render time: walk the eligible cases in
+  // order, and each case gets min(entered, remaining), where remaining
+  // is zakatDue minus the running total of prior effective allocations.
+  // If zakatDue later drops (e.g. the user reduces a wealth field), the
+  // effective totals shrink automatically without erasing anything the
+  // user typed; if zakatDue rises again, previously-clamped entries
+  // recover on their own since nothing was destroyed.
+  const effectiveAllocations = useMemo(() => {
+    const effective: Record<string, Piastres> = {};
+    let runningTotal = asPiastres(0);
+    for (const c of ELIGIBLE_CASES) {
+      const entered = allocations[c.id] ?? asPiastres(0);
+      const remaining = asPiastres(Math.max(0, result.zakatDue - runningTotal));
+      const clamped = asPiastres(Math.min(entered, remaining));
+      effective[c.id] = clamped;
+      runningTotal = asPiastres(runningTotal + clamped);
     }
-  }, [totalAllocated, result.zakatDue]);
+    return effective;
+  }, [allocations, result.zakatDue]);
+
+  const totalAllocated = useMemo(
+    () => sumPiastres(Object.values(effectiveAllocations)),
+    [effectiveAllocations],
+  );
 
   const handleAllocationChange = (caseId: string, amount: Piastres) => {
-    setAllocations((prev) => {
-      const others = sumPiastres(Object.values({ ...prev, [caseId]: asPiastres(0) }));
-      const maxForThisCase = asPiastres(Math.max(0, result.zakatDue - others));
-      return { ...prev, [caseId]: asPiastres(Math.min(amount, maxForThisCase)) };
-    });
+    setAllocations((prev) => ({ ...prev, [caseId]: amount }));
   };
 
   return (
@@ -265,7 +269,7 @@ export default function ZakatScreen() {
                   caseItem={c}
                   locale={locale}
                   allocationText={allocationText[c.id] ?? ''}
-                  allocatedAmount={allocations[c.id] ?? asPiastres(0)}
+                  allocatedAmount={effectiveAllocations[c.id] ?? asPiastres(0)}
                   onChangeText={(text) => setAllocationText((prev) => ({ ...prev, [c.id]: text }))}
                   onChangeValue={(amount) => handleAllocationChange(c.id, amount)}
                 />
@@ -275,7 +279,9 @@ export default function ZakatScreen() {
                 variant="primary"
                 fullWidth
                 disabled={totalAllocated === 0}
-                onPress={() => console.log('TODO(Session 5): confirm zakat allocation', DRAFT_CALCULATION_ID, allocations)}
+                onPress={() =>
+                  console.log('TODO(Session 5): confirm zakat allocation', DRAFT_CALCULATION_ID, effectiveAllocations)
+                }
               >
                 {t('zakat.confirmAllocation')}
               </Button>
