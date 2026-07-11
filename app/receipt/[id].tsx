@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { FieldRow } from '@/components/FieldRow';
 import { Text } from '@/components/Text';
 import { formatCurrency, formatDate, type Locale } from '@/lib/format';
 import { useLocale } from '@/lib/i18n';
@@ -93,10 +94,10 @@ function Receipt({ donation }: { donation: Donation }) {
             </Text>
 
             <View style={styles.fieldList}>
-              <Field label={t('receipt.caseLabel')} value={caseTitle} />
-              <Field label={t('receipt.receiptNo')} value={donation.receiptNo} />
-              <Field label={t('receipt.dateLabel')} value={formatDate(donation.date, locale)} />
-              <Field label={t('receipt.methodLabel')} value={donation.method} />
+              <FieldRow label={t('receipt.caseLabel')} value={caseTitle} />
+              <FieldRow label={t('receipt.receiptNo')} value={donation.receiptNo} />
+              <FieldRow label={t('receipt.dateLabel')} value={formatDate(donation.date, locale)} />
+              <FieldRow label={t('receipt.methodLabel')} value={donation.method} />
             </View>
 
             {donation.type === 'zakat' ? (
@@ -124,17 +125,6 @@ function Receipt({ donation }: { donation: Donation }) {
   );
 }
 
-function Field({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.fieldRow}>
-      <Text variant="caption" color="textMuted">
-        {label}
-      </Text>
-      <Text variant="body">{value}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
@@ -159,9 +149,5 @@ const styles = StyleSheet.create({
   },
   fieldList: {
     gap: spacing.sm,
-  },
-  fieldRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
   },
 });

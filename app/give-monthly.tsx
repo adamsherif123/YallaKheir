@@ -9,6 +9,7 @@ import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Chip } from '@/components/Chip';
+import { FieldRow } from '@/components/FieldRow';
 import { Input } from '@/components/Input';
 import { Text } from '@/components/Text';
 import { formatCurrency, formatNumber, toPiastres } from '@/lib/format';
@@ -180,38 +181,23 @@ export default function GiveMonthlyScreen() {
         ) : (
           <View style={styles.section}>
             <Card shadow="raised" style={styles.planCard}>
-              <Badge
-                variant="neutral"
-                label={plan.status === 'active' ? t('giveMonthly.statusActive') : t('giveMonthly.statusPaused')}
-              />
-              <View style={styles.statsRow}>
-                <Text variant="caption" color="textMuted">
-                  {t('giveMonthly.amount')}
-                </Text>
-                <Text variant="body">{formatCurrency(plan.amount, locale)}</Text>
+              <View style={styles.badgeWrap}>
+                <Badge
+                  variant="neutral"
+                  label={plan.status === 'active' ? t('giveMonthly.statusActive') : t('giveMonthly.statusPaused')}
+                />
               </View>
-              <View style={styles.statsRow}>
-                <Text variant="caption" color="textMuted">
-                  {t('giveMonthly.chargeDay')}
-                </Text>
-                <Text variant="body">{formatNumber(plan.chargeDay, locale)}</Text>
-              </View>
-              <View style={styles.statsRow}>
-                <Text variant="caption" color="textMuted">
-                  {t('giveMonthly.target')}
-                </Text>
-                <Text variant="body">
-                  {plan.target.kind === 'featured'
+              <FieldRow label={t('giveMonthly.amount')} value={formatCurrency(plan.amount, locale)} />
+              <FieldRow label={t('giveMonthly.chargeDay')} value={formatNumber(plan.chargeDay, locale)} />
+              <FieldRow
+                label={t('giveMonthly.target')}
+                value={
+                  plan.target.kind === 'featured'
                     ? t('giveMonthly.targetFeatured')
-                    : resolveCaseTitle(plan.target.caseId, locale)}
-                </Text>
-              </View>
-              <View style={styles.statsRow}>
-                <Text variant="caption" color="textMuted">
-                  {t('giveMonthly.totalGiven')}
-                </Text>
-                <Text variant="body">{formatCurrency(plan.totalGiven, locale)}</Text>
-              </View>
+                    : resolveCaseTitle(plan.target.caseId, locale)
+                }
+              />
+              <FieldRow label={t('giveMonthly.totalGiven')} value={formatCurrency(plan.totalGiven, locale)} />
             </Card>
 
             {pendingAction === 'edit' ? (
@@ -332,14 +318,22 @@ const styles = StyleSheet.create({
   },
   planCard: {
     gap: spacing.sm,
-    alignItems: 'flex-start',
+    // Deliberately no alignItems override — default 'stretch' applies
+    // uniformly to every child, including FieldRow's rows (which need
+    // full card width for space-between to have anything to distribute).
+    // The one child that must NOT stretch (the status Badge) opts out
+    // individually via badgeWrap below, matching how Receipt already
+    // isolates its badges in their own row rather than fighting the
+    // card's own alignItems. A per-card alignItems override with
+    // per-child exceptions the other way around (stretch overriding a
+    // flex-start default) reproduced an Android-only text-measurement
+    // bug on the rows below — see FieldRow.tsx.
+  },
+  badgeWrap: {
+    alignSelf: 'flex-start',
   },
   actionCard: {
     gap: spacing.sm,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
   },
   buttonRow: {
     flexDirection: 'row',
