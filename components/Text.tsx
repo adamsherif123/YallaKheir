@@ -33,13 +33,26 @@ export function Text({ variant = 'body', color = 'textPrimary', align, style, ..
       {...rest}
       style={[
         {
+          // Weight is already baked into the font family name itself
+          // (fontFamily() resolves e.g. "Inter_700Bold" from
+          // variantStyle.fontWeight) — do NOT also pass fontWeight here.
+          // RN ignores fontWeight for custom fonts on iOS, but on
+          // Android it doesn't: it synthesizes faux-bold on top of the
+          // already-bold glyphs, widening advances past the measured
+          // text width and clipping the trailing character. fontWeight
+          // stays on the typography token type (fontFamily() needs it
+          // to pick the family) — it just must never reach RNText's
+          // style.
           fontFamily: fontFamily(locale, variantStyle.fontWeight),
           fontSize: variantStyle.fontSize,
           lineHeight: variantStyle.lineHeight,
-          fontWeight: variantStyle.fontWeight,
           fontVariant: variantStyle.fontVariant,
           color: colors[color],
           textAlign: align,
+          // Android-only (RN ignores this on iOS): removes Android's
+          // extra vertical font padding, which also throws off tight
+          // text-width measurement and contributed to the clipping.
+          includeFontPadding: false,
         },
         style,
       ]}
