@@ -121,8 +121,11 @@
   "impact": {
     "totalDonated": "إجمالي التبرعات",
     "donationCount": "{{count}} تبرعات",
+    "reachSummary": "دعم تبرعك {{caseCount}} قضايا في {{categoryCount}} مجالات",
     "historyTitle": "سجل التبرعات",
-    "completedTitle": "قضايا مكتملة",
+    "deliveredTitle": "أثرك المتحقق",
+    "deliveredEmpty": "قضاياك ما زالت قيد التنفيذ — ستظهر نتائجها هنا عند اكتمالها",
+    "yourContribution": "تبرعت بـ {{amount}}",
     "unknownCase": "قضية غير معروفة"
   },
   "receipt": {

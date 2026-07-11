@@ -8,11 +8,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AnimatedCounter } from '@/components/AnimatedCounter';
 import { Card } from '@/components/Card';
 import { DonationRow } from '@/components/DonationRow';
+import { GivingBreakdown } from '@/components/GivingBreakdown';
 import { Text } from '@/components/Text';
-import { formatNumber } from '@/lib/format';
+import { formatCurrency, formatNumber } from '@/lib/format';
 import { useLocale } from '@/lib/i18n';
 import { sumPiastres } from '@/lib/types';
-import type { Case } from '@/lib/types';
+import type { Case, GivingType, Piastres } from '@/lib/types';
 import { archivedCases } from '@/mocks/archivedCases';
 import { cases } from '@/mocks/cases';
 import { donations } from '@/mocks/donations';
@@ -24,7 +25,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 // never just the active one.
 const ALL_CASES: Case[] = [...cases, ...archivedCases];
 
-const IMAGE_ASPECT_RATIO = 16 / 9;
+const THUMBNAIL_SIZE = 64;
 
 function resolveCaseTitle(caseId: string, locale: 'ar' | 'en'): string | null {
   const c = ALL_CASES.find((x) => x.id === caseId);
@@ -32,11 +33,56 @@ function resolveCaseTitle(caseId: string, locale: 'ar' | 'en'): string | null {
   return locale === 'en' ? c.titleEn : c.title;
 }
 
+const SUCCEEDED_DONATIONS = donations.filter((d) => d.status === 'succeeded');
+
 const SORTED_DONATIONS = [...donations].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 
-const TOTAL_DONATED = sumPiastres(
-  donations.filter((d) => d.status === 'succeeded').map((d) => d.amount),
-);
+const TOTAL_DONATED = sumPiastres(SUCCEEDED_DONATIONS.map((d) => d.amount));
+
+// Fixed order, not sorted by amount — see GivingBreakdown.
+const GIVING_TYPE_ORDER: GivingType[] = ['sadaqah', 'sadaqah_jariya', 'zakat'];
+
+const GIVING_BREAKDOWN = GIVING_TYPE_ORDER.map((type) => ({
+  type,
+  amount: sumPiastres(SUCCEEDED_DONATIONS.filter((d) => d.type === type).map((d) => d.amount)),
+}));
+
+const DISTINCT_CASE_IDS = Array.from(new Set(SUCCEEDED_DONATIONS.map((d) => d.caseId)));
+
+const DISTINCT_CATEGORY_COUNT = new Set(
+  DISTINCT_CASE_IDS.map((id) => ALL_CASES.find((c) => c.id === id)?.category).filter(Boolean),
+).size;
+
+type DeliveredImpactItem = {
+  caseId: string;
+  title: string;
+  outcome: string;
+  contribution: Piastres;
+  thumbnail: string;
+};
+
+// Only cases the user actually donated to that have since completed — the
+// org's full completed-case list belongs elsewhere, not on a personal
+// Impact page. Dedupes by case and sums every donation this user made to
+// it (mocks only ever have one each, but a real user could give twice).
+function buildDeliveredImpact(locale: 'ar' | 'en'): DeliveredImpactItem[] {
+  const items: DeliveredImpactItem[] = [];
+  const seen = new Set<string>();
+  for (const donation of SORTED_DONATIONS) {
+    if (seen.has(donation.caseId)) continue;
+    const c = ALL_CASES.find((x) => x.id === donation.caseId);
+    if (!c || !c.completed) continue;
+    seen.add(donation.caseId);
+    items.push({
+      caseId: c.id,
+      title: locale === 'en' ? c.titleEn : c.title,
+      outcome: (locale === 'en' ? c.outcomeEn : c.outcome) ?? '',
+      contribution: sumPiastres(SUCCEEDED_DONATIONS.filter((d) => d.caseId === donation.caseId).map((d) => d.amount)),
+      thumbnail: c.gallery[0],
+    });
+  }
+  return items;
+}
 
 export default function ImpactScreen() {
   const { colors } = useTheme();
@@ -60,6 +106,8 @@ export default function ImpactScreen() {
     [locale, t],
   );
 
+  const deliveredImpact = useMemo(() => buildDeliveredImpact(locale), [locale]);
+
   return (
     <ScrollView
       style={{ backgroundColor: colors.bg }}
@@ -73,6 +121,11 @@ export default function ImpactScreen() {
         <Text variant="caption" color="textMuted">
           {t('impact.donationCount', { count: formatNumber(donations.length, locale) })}
         </Text>
+        <GivingBreakdown
+          items={GIVING_BREAKDOWN}
+          caseCount={DISTINCT_CASE_IDS.length}
+          categoryCount={DISTINCT_CATEGORY_COUNT}
+        />
       </Card>
 
       <View style={styles.section}>
@@ -97,25 +150,38 @@ export default function ImpactScreen() {
       </View>
 
       <View style={styles.section}>
-        <Text variant="h2">{t('impact.completedTitle')}</Text>
-        <View style={styles.archiveList}>
-          {archivedCases.map((c) => (
-            <Card key={c.id} shadow="soft" style={styles.bleedCard}>
-              <Image
-                source={{ uri: c.gallery[0] }}
-                style={[styles.archiveImage, { aspectRatio: IMAGE_ASPECT_RATIO, backgroundColor: colors.border }]}
-                contentFit="cover"
-                transition={300}
-              />
-              <View style={styles.archiveBody}>
-                <Text variant="body">{locale === 'en' ? c.titleEn : c.title}</Text>
-                <Text variant="h2" color="primary">
-                  {locale === 'en' ? c.outcomeEn : c.outcome}
-                </Text>
-              </View>
-            </Card>
-          ))}
-        </View>
+        <Text variant="h2">{t('impact.deliveredTitle')}</Text>
+        {deliveredImpact.length === 0 ? (
+          <Card shadow="soft" style={styles.emptyCard}>
+            <Text variant="body" color="textSecondary">
+              {t('impact.deliveredEmpty')}
+            </Text>
+          </Card>
+        ) : (
+          <View style={styles.deliveredList}>
+            {deliveredImpact.map((item) => (
+              <Card key={item.caseId} shadow="soft" style={styles.deliveredCard}>
+                <Image
+                  source={{ uri: item.thumbnail }}
+                  style={[styles.thumbnail, { backgroundColor: colors.border }]}
+                  contentFit="cover"
+                  transition={300}
+                />
+                <View style={styles.deliveredTextWrap}>
+                  <Text variant="caption" color="textMuted" numberOfLines={1}>
+                    {item.title}
+                  </Text>
+                  <Text variant="body" numberOfLines={2}>
+                    {item.outcome}
+                  </Text>
+                  <Text variant="caption" color="primary">
+                    {t('impact.yourContribution', { amount: formatCurrency(item.contribution, locale) })}
+                  </Text>
+                </View>
+              </Card>
+            ))}
+          </View>
+        )}
       </View>
     </ScrollView>
   );
@@ -138,20 +204,25 @@ const styles = StyleSheet.create({
   rowWrap: {
     paddingHorizontal: spacing.md,
   },
-  archiveList: {
-    gap: spacing.md,
-  },
-  bleedCard: {
-    padding: 0,
-    overflow: 'hidden',
-  },
-  archiveImage: {
-    width: '100%',
-    borderTopStartRadius: radius.lg,
-    borderTopEndRadius: radius.lg,
-  },
-  archiveBody: {
-    padding: spacing.md,
+  emptyCard: {
     gap: spacing.xs,
+  },
+  deliveredList: {
+    gap: spacing.sm,
+  },
+  deliveredCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  thumbnail: {
+    width: THUMBNAIL_SIZE,
+    height: THUMBNAIL_SIZE,
+    borderRadius: radius.md,
+    flexShrink: 0,
+  },
+  deliveredTextWrap: {
+    flex: 1,
+    gap: 2,
   },
 });

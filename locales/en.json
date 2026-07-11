@@ -121,8 +121,11 @@
   "impact": {
     "totalDonated": "Total donated",
     "donationCount": "{{count}} donations",
+    "reachSummary": "Supported {{caseCount}} cases across {{categoryCount}} causes",
     "historyTitle": "Donation history",
-    "completedTitle": "Completed cases",
+    "deliveredTitle": "Your impact, delivered",
+    "deliveredEmpty": "Your cases are still in progress — you'll see their outcomes here when they complete",
+    "yourContribution": "You gave {{amount}}",
     "unknownCase": "Unknown case"
   },
   "receipt": {

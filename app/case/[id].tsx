@@ -160,10 +160,10 @@ function CaseDetail({ caseItem }: { caseItem: Case }) {
           <Text variant="h1">{title}</Text>
 
           <View style={styles.statsRow}>
-            <Text variant="caption" color="textMuted">
+            <Text variant="caption" color="textMuted" style={styles.shrinkText}>
               {location}
             </Text>
-            <Text variant="caption" color="textMuted">
+            <Text variant="caption" color="textMuted" style={styles.shrinkText}>
               {formatRelativeDays(caseItem.deadline, locale)}
             </Text>
           </View>
@@ -171,10 +171,10 @@ function CaseDetail({ caseItem }: { caseItem: Case }) {
           <AnimatedCounter target={caseItem.raisedAmount} format="currency" />
           <ProgressBar value={fraction} />
           <View style={styles.statsRow}>
-            <Text variant="caption" color="textMuted">
+            <Text variant="caption" color="textMuted" style={styles.shrinkText}>
               {t('home.ofGoal', { amount: formatCurrency(caseItem.goalAmount, locale) })}
             </Text>
-            <Text variant="caption" color="textMuted">
+            <Text variant="caption" color="textMuted" style={styles.shrinkText}>
               {t('home.donorsCount', { count: formatNumber(caseItem.donorCount, locale) })}
             </Text>
           </View>
@@ -182,7 +182,7 @@ function CaseDetail({ caseItem }: { caseItem: Case }) {
           {ngo ? (
             <View style={styles.verifiedRow}>
               {ngo.verified ? <ShieldCheck color={colors.success} size={14} /> : null}
-              <Text variant="caption" color="textMuted">
+              <Text variant="caption" color="textMuted" style={styles.shrinkText}>
                 {t('home.verifiedBy', { name: ngo.name })}
               </Text>
             </View>
@@ -204,13 +204,21 @@ function CaseDetail({ caseItem }: { caseItem: Case }) {
           <View style={styles.budgetList}>
             {caseItem.budget.map((item) => (
               <View key={item.id} style={styles.statsRow}>
-                <Text variant="body">{locale === 'en' ? item.labelEn : item.label}</Text>
-                <Text variant="body">{formatCurrency(item.amount, locale)}</Text>
+                <Text variant="body" style={styles.shrinkText}>
+                  {locale === 'en' ? item.labelEn : item.label}
+                </Text>
+                <Text variant="body" style={styles.shrinkText}>
+                  {formatCurrency(item.amount, locale)}
+                </Text>
               </View>
             ))}
             <View style={[styles.statsRow, styles.budgetTotalRow, { borderTopColor: colors.border }]}>
-              <Text variant="h2">{t('caseDetail.total')}</Text>
-              <Text variant="h2">{formatCurrency(total, locale)}</Text>
+              <Text variant="h2" style={styles.shrinkText}>
+                {t('caseDetail.total')}
+              </Text>
+              <Text variant="h2" style={styles.shrinkText}>
+                {formatCurrency(total, locale)}
+              </Text>
             </View>
           </View>
         </View>
@@ -309,11 +317,18 @@ const styles = StyleSheet.create({
   },
   badgeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.xs,
   },
   statsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+  },
+  // English strings run ~1.5-2x longer than Arabic — anything sitting next
+  // to another flexible value in a row needs somewhere to give, or it
+  // silently overflows past the row's visual edge instead of wrapping.
+  shrinkText: {
+    flexShrink: 1,
   },
   verifiedRow: {
     flexDirection: 'row',

@@ -74,7 +74,7 @@ export default function HomeScreen() {
       contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.md }]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
     >
-      <Card shadow="raised" style={styles.bleedCard}>
+      <Card shadow="raised" onPress={() => router.push(`/case/${featuredCase.id}`)} style={styles.bleedCard}>
         <View style={styles.heroImageWrap}>
           <Image
             source={{ uri: featuredCase.gallery[0] }}
@@ -103,7 +103,7 @@ export default function HomeScreen() {
 
           <View style={styles.counterRow}>
             <AnimatedCounter target={featuredCase.raisedAmount} format="currency" />
-            <Text variant="body" color="accentText">
+            <Text variant="body" color="accentText" style={styles.shrinkText}>
               {t('home.ofGoal', { amount: formatCurrency(featuredCase.goalAmount, locale) })}
             </Text>
           </View>
@@ -111,10 +111,10 @@ export default function HomeScreen() {
           <ProgressBar value={percentFunded(featuredCase)} />
 
           <View style={styles.statsRow}>
-            <Text variant="caption" color="textMuted">
+            <Text variant="caption" color="textMuted" style={styles.shrinkText}>
               {t('home.donorsCount', { count: formatNumber(featuredCase.donorCount, locale) })}
             </Text>
-            <Text variant="caption" color="textMuted">
+            <Text variant="caption" color="textMuted" style={styles.shrinkText}>
               {formatRelativeDays(featuredCase.deadline, locale)}
             </Text>
           </View>
@@ -219,18 +219,18 @@ function CaseListCard({ caseItem, onPress }: { caseItem: Case; onPress: () => vo
         <Text variant="h2">{title}</Text>
         <ProgressBar value={fraction} height={4} />
         <View style={styles.statsRow}>
-          <Text variant="caption" color="textMuted">
+          <Text variant="caption" color="textMuted" style={styles.shrinkText}>
             {t('home.percentFunded', { percent: formatPercent(fraction, locale) })}
           </Text>
-          <Text variant="caption" color="textMuted">
+          <Text variant="caption" color="textMuted" style={styles.shrinkText}>
             {formatCurrency(caseItem.raisedAmount, locale)}
           </Text>
         </View>
         <View style={styles.statsRow}>
-          <Text variant="caption" color="textMuted">
+          <Text variant="caption" color="textMuted" style={styles.shrinkText}>
             {location}
           </Text>
-          <Text variant="caption" color="textMuted">
+          <Text variant="caption" color="textMuted" style={styles.shrinkText}>
             {formatRelativeDays(caseItem.deadline, locale)}
           </Text>
         </View>
@@ -289,11 +289,18 @@ const styles = StyleSheet.create({
   counterRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
+    flexWrap: 'wrap',
     gap: spacing.xs,
   },
   statsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+  },
+  // English strings run ~1.5-2x longer than Arabic — anything sitting next
+  // to another flexible value in a row needs somewhere to give, or it
+  // silently overflows past the row's visual edge instead of wrapping.
+  shrinkText: {
+    flexShrink: 1,
   },
   buttonStack: {
     gap: spacing.sm,
@@ -319,6 +326,7 @@ const styles = StyleSheet.create({
   },
   badgeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.xs,
   },
 });

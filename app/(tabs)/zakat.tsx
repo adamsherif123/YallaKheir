@@ -208,16 +208,20 @@ export default function ZakatScreen() {
 
       <Card shadow="raised" style={styles.resultCard}>
         <View style={styles.statsRow}>
-          <Text variant="caption" color="textMuted">
+          <Text variant="caption" color="textMuted" style={styles.shrinkText}>
             {t('zakat.netWealthLabel')}
           </Text>
-          <Text variant="body">{formatCurrency(result.netWealth, locale)}</Text>
+          <Text variant="body" style={styles.shrinkText}>
+            {formatCurrency(result.netWealth, locale)}
+          </Text>
         </View>
         <View style={styles.statsRow}>
-          <Text variant="caption" color="textMuted">
+          <Text variant="caption" color="textMuted" style={styles.shrinkText}>
             {t('zakat.nisabLabel')}
           </Text>
-          <Text variant="body">{formatCurrency(result.nisabThreshold, locale)}</Text>
+          <Text variant="body" style={styles.shrinkText}>
+            {formatCurrency(result.nisabThreshold, locale)}
+          </Text>
         </View>
 
         {/* Deliberately the SAME neutral icon and color regardless of
@@ -350,6 +354,12 @@ const styles = StyleSheet.create({
   statsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+  },
+  // English strings run ~1.5-2x longer than Arabic — anything sitting next
+  // to another flexible value in a row needs somewhere to give, or it
+  // silently overflows past the row's visual edge instead of wrapping.
+  shrinkText: {
+    flexShrink: 1,
   },
   statusRow: {
     flexDirection: 'row',
