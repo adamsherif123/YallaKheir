@@ -6,7 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 
 import '@/lib/i18n';
-import { ThemeProvider } from '@/theme/ThemeProvider';
+import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
 // Held until fonts resolve below, so a font swap never becomes visible after
 // the app appears — see the hideAsync() call in the effect.
@@ -39,11 +39,40 @@ export default function RootLayout() {
   // without the remount race.
   return (
     <ThemeProvider>
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="dev/rtl-check" options={{ headerShown: true, title: 'RTL Check' }} />
-        <Stack.Screen name="dev/kitchen-sink" options={{ headerShown: true, title: 'Kitchen Sink' }} />
-      </Stack>
+      <RootNavigator />
     </ThemeProvider>
+  );
+}
+
+// Split out from RootLayout so it can call useTheme() — RootLayout itself
+// renders ThemeProvider, so it isn't inside its own context yet. Because
+// this component re-renders whenever colors change, screenOptions here is
+// rebuilt from the CURRENT theme on every render — flipping dark/light
+// updates any already-open native header immediately, no restart needed
+// (unlike the RTL/I18nManager case, this isn't a native-root-layout
+// property, just a style prop the header re-reads).
+function RootNavigator() {
+  const { colors, isDark } = useTheme();
+
+  return (
+    <Stack
+      key={isDark ? 'dark' : 'light'}
+      screenOptions={{
+        headerShown: false,
+        headerStyle: { backgroundColor: colors.bg },
+        headerTintColor: colors.textPrimary,
+        headerTitleStyle: { color: colors.textPrimary },
+        headerShadowVisible: false,
+        // The previous screen's title (or here, the "(tabs)" route-group
+        // name, since it has none) otherwise leaks into the back button
+        // as a text label — icon-only avoids that and sidesteps a text
+        // back-label mirroring awkwardly under RTL.
+        headerBackButtonDisplayMode: 'minimal',
+      }}
+    >
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="dev/rtl-check" options={{ headerShown: true, title: 'RTL Check' }} />
+      <Stack.Screen name="dev/kitchen-sink" options={{ headerShown: true, title: 'Kitchen Sink' }} />
+    </Stack>
   );
 }
