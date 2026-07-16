@@ -6,5 +6,14 @@
     "paths": {
       "@/*": ["./*"]
     }
-  }
+  },
+  // supabase/functions/** are Deno Edge Functions (Session 8) — a
+  // separate runtime with its own globals (Deno.*), npm: import
+  // specifiers, and .ts import extensions that this project's
+  // Node/Expo-oriented tsconfig can't and shouldn't resolve. They belong
+  // to `deno check`, not this tsc run. Jest still runs
+  // supabase/functions/_shared/paymob.test.ts regardless of this
+  // exclude — Jest's test discovery and Babel transform don't consult
+  // tsconfig's include/exclude at all.
+  "exclude": ["node_modules", "supabase/functions/**"]
 }

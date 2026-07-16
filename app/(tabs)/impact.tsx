@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,50 +8,66 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AnimatedCounter } from '@/components/AnimatedCounter';
 import { Card } from '@/components/Card';
 import { DonationRow } from '@/components/DonationRow';
+import { EmptyState } from '@/components/EmptyState';
+import { ErrorState } from '@/components/ErrorState';
 import { GivingBreakdown } from '@/components/GivingBreakdown';
+import { LoadingState } from '@/components/LoadingState';
 import { Text } from '@/components/Text';
+import { useAuth } from '@/lib/AuthProvider';
 import { formatCurrency, formatNumber } from '@/lib/format';
 import { useLocale } from '@/lib/i18n';
+import { fetchCasesByIds } from '@/lib/queries/cases';
+import { fetchMyDonations } from '@/lib/queries/donations';
+import { useAsync } from '@/lib/queries/useAsync';
 import { sumPiastres } from '@/lib/types';
-import type { Case, GivingType, Piastres } from '@/lib/types';
-import { archivedCases } from '@/mocks/archivedCases';
-import { cases } from '@/mocks/cases';
-import { donations } from '@/mocks/donations';
+import type { Case, Donation, GivingType, Piastres } from '@/lib/types';
 import { radius, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
-// Donations can reference a case that has since been archived (e.g.
-// donation-4 → case-water-well) — resolve titles across both arrays,
-// never just the active one.
-const ALL_CASES: Case[] = [...cases, ...archivedCases];
-
 const THUMBNAIL_SIZE = 64;
-
-function resolveCaseTitle(caseId: string, locale: 'ar' | 'en'): string | null {
-  const c = ALL_CASES.find((x) => x.id === caseId);
-  if (!c) return null;
-  return locale === 'en' ? c.titleEn : c.title;
-}
-
-const SUCCEEDED_DONATIONS = donations.filter((d) => d.status === 'succeeded');
-
-const SORTED_DONATIONS = [...donations].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-
-const TOTAL_DONATED = sumPiastres(SUCCEEDED_DONATIONS.map((d) => d.amount));
 
 // Fixed order, not sorted by amount — see GivingBreakdown.
 const GIVING_TYPE_ORDER: GivingType[] = ['sadaqah', 'sadaqah_jariya', 'zakat'];
 
-const GIVING_BREAKDOWN = GIVING_TYPE_ORDER.map((type) => ({
-  type,
-  amount: sumPiastres(SUCCEEDED_DONATIONS.filter((d) => d.type === type).map((d) => d.amount)),
-}));
+type ImpactData = {
+  donations: Donation[];
+  cases: Case[];
+};
 
-const DISTINCT_CASE_IDS = Array.from(new Set(SUCCEEDED_DONATIONS.map((d) => d.caseId)));
+// Screen-specific composition — fetches this user's own donations (RLS
+// auto-scopes to auth.uid(); fetchMyDonations still filters explicitly,
+// see that file), then batch-resolves every case they've ever donated to
+// (active or completed — Session 7's schema has no separate archived
+// table, see lib/queries/cases.ts) in one query.
+async function fetchImpactData(userId: string): Promise<ImpactData> {
+  const myDonations = await fetchMyDonations(userId);
+  const caseIds = myDonations.map((d) => d.caseId);
+  const cases = await fetchCasesByIds(caseIds);
+  return { donations: myDonations, cases };
+}
 
-const DISTINCT_CATEGORY_COUNT = new Set(
-  DISTINCT_CASE_IDS.map((id) => ALL_CASES.find((c) => c.id === id)?.category).filter(Boolean),
-).size;
+function resolveCaseTitle(cases: Case[], caseId: string, locale: 'ar' | 'en'): string | null {
+  const c = cases.find((x) => x.id === caseId);
+  if (!c) return null;
+  return locale === 'en' ? c.titleEn : c.title;
+}
+
+function computeGivingBreakdown(donations: Donation[]): { type: GivingType; amount: Piastres }[] {
+  const succeeded = donations.filter((d) => d.status === 'succeeded');
+  return GIVING_TYPE_ORDER.map((type) => ({
+    type,
+    amount: sumPiastres(succeeded.filter((d) => d.type === type).map((d) => d.amount)),
+  }));
+}
+
+function computeReach(donations: Donation[], cases: Case[]): { caseCount: number; categoryCount: number } {
+  const succeeded = donations.filter((d) => d.status === 'succeeded');
+  const distinctCaseIds = Array.from(new Set(succeeded.map((d) => d.caseId)));
+  const categoryCount = new Set(
+    distinctCaseIds.map((id) => cases.find((c) => c.id === id)?.category).filter(Boolean),
+  ).size;
+  return { caseCount: distinctCaseIds.length, categoryCount };
+}
 
 type DeliveredImpactItem = {
   caseId: string;
@@ -64,20 +80,22 @@ type DeliveredImpactItem = {
 // Only cases the user actually donated to that have since completed — the
 // org's full completed-case list belongs elsewhere, not on a personal
 // Impact page. Dedupes by case and sums every donation this user made to
-// it (mocks only ever have one each, but a real user could give twice).
-function buildDeliveredImpact(locale: 'ar' | 'en'): DeliveredImpactItem[] {
+// it.
+function buildDeliveredImpact(donations: Donation[], cases: Case[], locale: 'ar' | 'en'): DeliveredImpactItem[] {
+  const succeeded = donations.filter((d) => d.status === 'succeeded');
+  const sorted = [...donations].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   const items: DeliveredImpactItem[] = [];
   const seen = new Set<string>();
-  for (const donation of SORTED_DONATIONS) {
+  for (const donation of sorted) {
     if (seen.has(donation.caseId)) continue;
-    const c = ALL_CASES.find((x) => x.id === donation.caseId);
+    const c = cases.find((x) => x.id === donation.caseId);
     if (!c || !c.completed) continue;
     seen.add(donation.caseId);
     items.push({
       caseId: c.id,
       title: locale === 'en' ? c.titleEn : c.title,
       outcome: (locale === 'en' ? c.outcomeEn : c.outcome) ?? '',
-      contribution: sumPiastres(SUCCEEDED_DONATIONS.filter((d) => d.caseId === donation.caseId).map((d) => d.amount)),
+      contribution: sumPiastres(succeeded.filter((d) => d.caseId === donation.caseId).map((d) => d.amount)),
       thumbnail: c.gallery[0],
     });
   }
@@ -90,23 +108,79 @@ export default function ImpactScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { session } = useAuth();
+  const userId = session?.user.id;
+
+  const [refreshKey, setRefreshKey] = useState(0);
+  const state = useAsync(
+    () => (userId ? fetchImpactData(userId) : Promise.resolve<ImpactData>({ donations: [], cases: [] })),
+    [userId, refreshKey],
+  );
+
+  // Refetch on focus. A donation is created as 'pending' and settled a few
+  // seconds later by the Paymob webhook — coming back to this tab after
+  // paying is exactly when the user expects to see it, and without this
+  // the list would keep showing pre-payment data until a remount.
+  useFocusEffect(
+    useCallback(() => {
+      setRefreshKey((k) => k + 1);
+    }, []),
+  );
+
+  const sortedDonations = useMemo(
+    () =>
+      state.status === 'success'
+        ? [...state.data.donations].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+        : [],
+    [state],
+  );
+  const resolvedCases = useMemo(() => (state.status === 'success' ? state.data.cases : []), [state]);
 
   const donationRows = useMemo(
     () =>
-      SORTED_DONATIONS.map((d) => {
-        const resolvedTitle = resolveCaseTitle(d.caseId, locale);
-        return {
-          donation: d,
-          // Graceful fallback per the brief: a donation whose case is
-          // missing from both arrays shows its receipt number rather
-          // than a blank or a crash.
-          caseTitle: resolvedTitle ?? `${t('impact.unknownCase')} — ${d.receiptNo}`,
-        };
-      }),
-    [locale, t],
+      sortedDonations.map((d) => ({
+        donation: d,
+        // Graceful fallback per the brief: a donation whose case can't be
+        // resolved shows its receipt number rather than a blank or a crash.
+        caseTitle: resolveCaseTitle(resolvedCases, d.caseId, locale) ?? `${t('impact.unknownCase')} — ${d.receiptNo}`,
+      })),
+    [sortedDonations, resolvedCases, locale, t],
   );
 
-  const deliveredImpact = useMemo(() => buildDeliveredImpact(locale), [locale]);
+  const totalDonated = useMemo(
+    () => sumPiastres(sortedDonations.filter((d) => d.status === 'succeeded').map((d) => d.amount)),
+    [sortedDonations],
+  );
+  const givingBreakdown = useMemo(() => computeGivingBreakdown(sortedDonations), [sortedDonations]);
+  const reach = useMemo(() => computeReach(sortedDonations, resolvedCases), [sortedDonations, resolvedCases]);
+  const deliveredImpact = useMemo(
+    () => buildDeliveredImpact(sortedDonations, resolvedCases, locale),
+    [sortedDonations, resolvedCases, locale],
+  );
+
+  if (state.status === 'loading') {
+    return (
+      <View style={[styles.centerFill, { backgroundColor: colors.bg, paddingTop: insets.top }]}>
+        <LoadingState />
+      </View>
+    );
+  }
+
+  if (state.status === 'error') {
+    return (
+      <View style={[styles.centerFill, { backgroundColor: colors.bg, paddingTop: insets.top }]}>
+        <ErrorState />
+      </View>
+    );
+  }
+
+  if (state.data.donations.length === 0) {
+    return (
+      <View style={[styles.centerFill, { backgroundColor: colors.bg, paddingTop: insets.top }]}>
+        <EmptyState title={t('impact.emptyTitle')} body={t('impact.emptyBody')} />
+      </View>
+    );
+  }
 
   return (
     <ScrollView
@@ -117,15 +191,11 @@ export default function ImpactScreen() {
         <Text variant="caption" color="textMuted">
           {t('impact.totalDonated')}
         </Text>
-        <AnimatedCounter target={TOTAL_DONATED} format="currency" color="primary" />
+        <AnimatedCounter target={totalDonated} format="currency" color="primary" />
         <Text variant="caption" color="textMuted">
-          {t('impact.donationCount', { count: formatNumber(donations.length, locale) })}
+          {t('impact.donationCount', { count: formatNumber(sortedDonations.length, locale) })}
         </Text>
-        <GivingBreakdown
-          items={GIVING_BREAKDOWN}
-          caseCount={DISTINCT_CASE_IDS.length}
-          categoryCount={DISTINCT_CATEGORY_COUNT}
-        />
+        <GivingBreakdown items={givingBreakdown} caseCount={reach.caseCount} categoryCount={reach.categoryCount} />
       </Card>
 
       <View style={styles.section}>
@@ -191,6 +261,9 @@ const styles = StyleSheet.create({
   content: {
     padding: spacing.md,
     gap: spacing.xl,
+  },
+  centerFill: {
+    flex: 1,
   },
   summaryCard: {
     gap: spacing.xs,

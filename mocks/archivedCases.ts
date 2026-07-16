@@ -70,6 +70,15 @@ export const archivedCases: Case[] = [
     completed: true,
     outcome: 'استعاد 60 مريضًا بصرهم',
     outcomeEn: '60 patients regained sight',
-    zakatEligibility: { eligible: false },
+    // Was `{ eligible: false }` — inconsistent with donation-5 in
+    // donations.ts, a zakat donation to this exact case. Session 7's
+    // zakat-eligibility DB trigger caught the mismatch; this brings the
+    // mock in line with the donation it already had on record.
+    zakatEligibility: {
+      eligible: true,
+      category: 'miskin',
+      attestedByNgoId: 'ngo-misr-el-kheir',
+      attestedAt: '2026-02-15T00:00:00.000Z',
+    },
   },
 ];

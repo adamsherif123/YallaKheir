@@ -8,15 +8,18 @@ import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Chip } from '@/components/Chip';
+import { ErrorState } from '@/components/ErrorState';
 import { Input } from '@/components/Input';
+import { LoadingState } from '@/components/LoadingState';
 import { ProgressBar } from '@/components/ProgressBar';
 import { Text } from '@/components/Text';
 import { formatCurrency, formatDate } from '@/lib/format';
 import { useLocale } from '@/lib/i18n';
+import { fetchZakatEligibleCases } from '@/lib/queries/cases';
+import { fetchNgosByIds } from '@/lib/queries/ngos';
+import { useAsync } from '@/lib/queries/useAsync';
 import { asPiastres, calculateZakat, isZakatEligible, sumPiastres } from '@/lib/types';
 import type { Case, NisabBasis, Piastres, ZakatCategory } from '@/lib/types';
-import { cases } from '@/mocks/cases';
-import { ngos } from '@/mocks/ngos';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -37,12 +40,34 @@ const PLACEHOLDER_SILVER_PRICE_PER_GRAM = asPiastres(6_000); // EGP 60/g
 // on every keystroke-triggered recompute.
 const DRAFT_CALCULATION_ID = 'zakat-calc-draft';
 
-const ELIGIBLE_CASES = cases.filter(isZakatEligible);
+// attestedByNgoId is nullable as of Session 10B — an admin-attested case
+// has no NGO vouching for it.
+type EligibleCase = Case & {
+  zakatEligibility: { eligible: true; category: ZakatCategory; attestedByNgoId: string | null; attestedAt: string };
+};
 
-function resolveNgoName(ngoId: string, locale: 'ar' | 'en'): string {
-  const ngo = ngos.find((n) => n.id === ngoId);
-  if (!ngo) return '';
-  return locale === 'en' ? ngo.nameEn : ngo.name;
+type ZakatCasesData = {
+  cases: EligibleCase[];
+  ngoNames: Map<string, string>;
+};
+
+async function fetchZakatCasesData(locale: 'ar' | 'en'): Promise<ZakatCasesData> {
+  const eligibleCases = await fetchZakatEligibleCases();
+  // The DB query already filters zakat_eligible = true; this filter exists
+  // to narrow the TS union (ZakatEligibility -> the eligible:true branch),
+  // exactly like the original `cases.filter(isZakatEligible)` did against
+  // the mocks — a type-level narrowing, not a second data-level filter.
+  const narrowed = eligibleCases.filter(isZakatEligible) as EligibleCase[];
+  // Drop the nulls before the lookup: cases with no attesting NGO simply
+  // contribute no id to fetch.
+  const ngoIds = narrowed
+    .map((c) => c.zakatEligibility.attestedByNgoId)
+    .filter((id): id is string => id !== null);
+  const ngoMap = await fetchNgosByIds(ngoIds);
+  const ngoNames = new Map(
+    Array.from(ngoMap.entries()).map(([id, ngo]) => [id, locale === 'en' ? ngo.nameEn : ngo.name]),
+  );
+  return { cases: narrowed, ngoNames };
 }
 
 export default function ZakatScreen() {
@@ -76,6 +101,13 @@ export default function ZakatScreen() {
   const [allocations, setAllocations] = useState<Record<string, Piastres>>({});
   const [allocationText, setAllocationText] = useState<Record<string, string>>({});
 
+  const [casesRefreshKey, setCasesRefreshKey] = useState(0);
+  const casesState = useAsync(() => fetchZakatCasesData(locale), [locale, casesRefreshKey]);
+  const eligibleCases = useMemo(
+    () => (casesState.status === 'success' ? casesState.data.cases : []),
+    [casesState],
+  );
+
   // The only zakat math anywhere in this file is this one call — every
   // number below (netWealth, nisabThreshold, exceedsNisab, zakatDue)
   // comes straight from calculateZakat's return value.
@@ -104,7 +136,7 @@ export default function ZakatScreen() {
   const effectiveAllocations = useMemo(() => {
     const effective: Record<string, Piastres> = {};
     let runningTotal = asPiastres(0);
-    for (const c of ELIGIBLE_CASES) {
+    for (const c of eligibleCases) {
       const entered = allocations[c.id] ?? asPiastres(0);
       const remaining = asPiastres(Math.max(0, result.zakatDue - runningTotal));
       const clamped = asPiastres(Math.min(entered, remaining));
@@ -112,7 +144,7 @@ export default function ZakatScreen() {
       runningTotal = asPiastres(runningTotal + clamped);
     }
     return effective;
-  }, [allocations, result.zakatDue]);
+  }, [allocations, result.zakatDue, eligibleCases]);
 
   const totalAllocated = useMemo(
     () => sumPiastres(Object.values(effectiveAllocations)),
@@ -253,7 +285,11 @@ export default function ZakatScreen() {
         <View style={styles.section}>
           <Text variant="h2">{t('zakat.directTitle')}</Text>
 
-          {ELIGIBLE_CASES.length === 0 ? (
+          {casesState.status === 'loading' ? (
+            <LoadingState />
+          ) : casesState.status === 'error' ? (
+            <ErrorState onRetry={() => setCasesRefreshKey((k) => k + 1)} />
+          ) : eligibleCases.length === 0 ? (
             <Text variant="body" color="textMuted">
               {t('zakat.noEligibleCases')}
             </Text>
@@ -267,11 +303,18 @@ export default function ZakatScreen() {
               </Text>
               <ProgressBar value={result.zakatDue > 0 ? totalAllocated / result.zakatDue : 0} />
 
-              {ELIGIBLE_CASES.map((c) => (
+              {eligibleCases.map((c) => (
                 <EligibleCaseRow
                   key={c.id}
                   caseItem={c}
                   locale={locale}
+                  // null when the case has no attesting NGO — the row
+                  // renders the eligibility category alone in that case.
+                  ngoName={
+                    c.zakatEligibility.attestedByNgoId && casesState.status === 'success'
+                      ? (casesState.data.ngoNames.get(c.zakatEligibility.attestedByNgoId) ?? null)
+                      : null
+                  }
                   allocationText={allocationText[c.id] ?? ''}
                   allocatedAmount={effectiveAllocations[c.id] ?? asPiastres(0)}
                   onChangeText={(text) => setAllocationText((prev) => ({ ...prev, [c.id]: text }))}
@@ -284,7 +327,7 @@ export default function ZakatScreen() {
                 fullWidth
                 disabled={totalAllocated === 0}
                 onPress={() =>
-                  console.log('TODO(Session 5): confirm zakat allocation', DRAFT_CALCULATION_ID, effectiveAllocations)
+                  console.log('TODO(Session 10): confirm zakat allocation', DRAFT_CALCULATION_ID, effectiveAllocations)
                 }
               >
                 {t('zakat.confirmAllocation')}
@@ -300,13 +343,16 @@ export default function ZakatScreen() {
 function EligibleCaseRow({
   caseItem,
   locale,
+  ngoName,
   allocationText,
   allocatedAmount,
   onChangeText,
   onChangeValue,
 }: {
-  caseItem: Case & { zakatEligibility: { eligible: true; category: ZakatCategory; attestedByNgoId: string } };
+  caseItem: EligibleCase;
   locale: 'ar' | 'en';
+  /** null when no NGO attested — the case is admin-attested. */
+  ngoName: string | null;
   allocationText: string;
   allocatedAmount: Piastres;
   onChangeText: (text: string) => void;
@@ -314,15 +360,19 @@ function EligibleCaseRow({
 }) {
   const { t } = useTranslation();
   const title = locale === 'en' ? caseItem.titleEn : caseItem.title;
-  const ngoName = resolveNgoName(caseItem.zakatEligibility.attestedByNgoId, locale);
 
   return (
     <Card shadow="soft" style={styles.eligibleCard}>
+      {/* The eligibility category badge always renders — it's the fiqh
+          fact that matters. The "attested by" line only renders when an
+          NGO actually attested; never "Attested by null". */}
       <Badge variant="zakat" label={t(`zakatCategories.${caseItem.zakatEligibility.category}`)} />
       <Text variant="body">{title}</Text>
-      <Text variant="caption" color="textMuted">
-        {t('zakat.attestedBy', { name: ngoName })}
-      </Text>
+      {ngoName ? (
+        <Text variant="caption" color="textMuted">
+          {t('zakat.attestedBy', { name: ngoName })}
+        </Text>
+      ) : null}
       <Input
         label={t('zakat.allocateLabel')}
         variant="numeric"

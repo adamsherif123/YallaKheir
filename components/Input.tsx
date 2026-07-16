@@ -13,10 +13,21 @@ export type InputProps = {
   onChangeText: (text: string) => void;
   error?: string;
   helperText?: string;
-  variant?: 'text' | 'numeric';
+  /**
+   * 'numeric': decimal-pad keyboard (digits + "."), for money/gram inputs.
+   * 'phone': phone-pad keyboard (digits + "+"), for phone numbers —
+   * decimal-pad has no "+", which a phone number needs (e.g. "+20...").
+   * Never routed through onChangeValue/toPiastres — a phone number isn't
+   * money.
+   */
+  variant?: 'text' | 'numeric' | 'phone';
   /** Only meaningful when variant is 'numeric'. Never receives a float. */
   onChangeValue?: (piastres: Piastres) => void;
   placeholder?: string;
+  /** Grows to `numberOfLines` rows for long-form text (a case's story). */
+  multiline?: boolean;
+  /** Only meaningful when multiline. Defaults to 4. */
+  numberOfLines?: number;
 };
 
 export function Input({
@@ -28,6 +39,8 @@ export function Input({
   variant = 'text',
   onChangeValue,
   placeholder,
+  multiline = false,
+  numberOfLines = 4,
 }: InputProps) {
   const { colors } = useTheme();
 
@@ -52,7 +65,9 @@ export function Input({
         onChangeText={handleChangeText}
         placeholder={placeholder}
         placeholderTextColor={colors.textMuted}
-        keyboardType={variant === 'numeric' ? 'decimal-pad' : 'default'}
+        keyboardType={variant === 'numeric' ? 'decimal-pad' : variant === 'phone' ? 'phone-pad' : 'default'}
+        multiline={multiline}
+        numberOfLines={multiline ? numberOfLines : undefined}
         style={[
           styles.input,
           {
@@ -60,12 +75,22 @@ export function Input({
             borderColor: error ? colors.danger : colors.border,
             color: colors.textPrimary,
           },
-          // Numbers are entered left-to-right in Arabic too — the numeric
-          // variant's content direction stays LTR regardless of locale.
-          // `textAlign: 'auto'` (not 'left') keeps this compliant with the
-          // no-physical-layout lint rule; writingDirection is what actually
-          // forces LTR.
-          variant === 'numeric' && { writingDirection: 'ltr', textAlign: 'auto' },
+          // Numbers and phone numbers are entered left-to-right in Arabic
+          // too — both variants' content direction stays LTR regardless of
+          // locale. `textAlign: 'auto'` (not 'left') keeps this compliant
+          // with the no-physical-layout lint rule; writingDirection is what
+          // actually forces LTR.
+          (variant === 'numeric' || variant === 'phone') && { writingDirection: 'ltr', textAlign: 'auto' },
+          // minHeight, not height: the field starts at roughly
+          // numberOfLines rows and grows with content rather than clipping
+          // it. textAlignVertical is Android-only (iOS already top-aligns
+          // multiline text); without it Android vertically centers the
+          // first line, which looks wrong in a tall box.
+          multiline && {
+            minHeight: MULTILINE_ROW_HEIGHT * numberOfLines,
+            paddingVertical: spacing.sm,
+            textAlignVertical: 'top',
+          },
         ]}
       />
       {error ? (
@@ -80,6 +105,11 @@ export function Input({
     </View>
   );
 }
+
+// Approximate line box for the body type scale (16px font / 22px line
+// height) plus a little breathing room — used only to give a multiline
+// field a sensible starting height, not to constrain its content.
+const MULTILINE_ROW_HEIGHT = 24;
 
 const styles = StyleSheet.create({
   container: {

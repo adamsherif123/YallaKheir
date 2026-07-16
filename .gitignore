@@ -30,7 +30,9 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
+# local env files — .env holds real Paymob TEST MODE secrets (Session 8),
+# never committed. .env.example (tracked) lists the names only.
+.env
 .env*.local
 
 # typescript

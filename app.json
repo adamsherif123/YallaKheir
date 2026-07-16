@@ -29,7 +29,14 @@
       "expo-splash-screen",
       "expo-font",
       "expo-localization",
-      "expo-image"
+      "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Yalla Kheir needs access to your photos so you can add images to a case."
+        }
+      ],
+      "expo-web-browser"
     ]
   }
 }

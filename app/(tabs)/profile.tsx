@@ -8,26 +8,21 @@ import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Chip } from '@/components/Chip';
+import { Input } from '@/components/Input';
 import { SettingsRow } from '@/components/SettingsRow';
 import { Text } from '@/components/Text';
+import { useAuth } from '@/lib/AuthProvider';
 import { formatDate } from '@/lib/format';
 import { useLocale } from '@/lib/i18n';
+import { updateDisplayName } from '@/lib/queries/profile';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
-// No real user yet — invented mock identity for this session. Both name
-// forms exist specifically so Avatar's getInitials is exercised under
-// both locales (أ for the Arabic form, A for the English form), never
-// the name[0] bug it guards against.
-const MOCK_USER = {
-  name: 'أحمد حسن',
-  nameEn: 'Ahmed Hassan',
-  memberSince: '2025-09-15', // invented join date
-};
-
 // Literal example labels from the brief — brand/masked-instrument names
 // stay as-is regardless of locale, the same convention already used for
-// donation.method in /mocks/donations.ts.
+// donation.method. Still mock this session — payment methods aren't in
+// this session's list of screens to convert (Session 10, alongside real
+// payment wiring).
 const PAYMENT_METHODS = [
   { id: 'visa', label: 'Visa •••• 4242', icon: CreditCard },
   { id: 'vodafone-cash', label: 'Vodafone Cash', icon: Smartphone },
@@ -38,13 +33,26 @@ export default function ProfileScreen() {
   const { locale, setLocale } = useLocale();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const { profile, signOut, refreshProfile } = useAuth();
 
   const [notifNewCase, setNotifNewCase] = useState(true);
   const [notifReceipts, setNotifReceipts] = useState(true);
   const [notifZakatReminders, setNotifZakatReminders] = useState(true);
+  const [nameInput, setNameInput] = useState('');
+  const [savingName, setSavingName] = useState(false);
 
-  const displayName = locale === 'en' ? MOCK_USER.nameEn : MOCK_USER.name;
   const switchTrackColor = { false: colors.border, true: colors.primary };
+
+  const handleSaveName = async () => {
+    if (!profile || !nameInput.trim()) return;
+    setSavingName(true);
+    try {
+      await updateDisplayName(profile.id, nameInput.trim());
+      await refreshProfile();
+    } finally {
+      setSavingName(false);
+    }
+  };
 
   return (
     <ScrollView
@@ -52,11 +60,26 @@ export default function ProfileScreen() {
       contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + spacing.lg }]}
     >
       <View style={styles.header}>
-        <Avatar name={displayName} size="lg" />
-        <Text variant="h1">{displayName}</Text>
-        <Text variant="caption" color="textMuted">
-          {t('profile.memberSince', { date: formatDate(MOCK_USER.memberSince, locale) })}
-        </Text>
+        <Avatar name={profile?.displayName ?? profile?.phone ?? ''} size="lg" />
+        <Text variant="h1">{profile?.displayName ?? profile?.phone ?? ''}</Text>
+        {profile?.createdAt ? (
+          <Text variant="caption" color="textMuted">
+            {t('profile.memberSince', { date: formatDate(profile.createdAt, locale) })}
+          </Text>
+        ) : null}
+
+        {/* New user whose profiles row was auto-created by the Session-7
+            auth trigger with display_name still null — handled gracefully
+            (phone shown above as the fallback identity) rather than a
+            blank name, plus this minimal inline way to set one. */}
+        {profile && !profile.displayName ? (
+          <View style={styles.nameEntryRow}>
+            <Input label={t('profile.nameLabel')} value={nameInput} onChangeText={setNameInput} placeholder={t('profile.namePlaceholder')} />
+            <Button variant="secondary" size="sm" loading={savingName} disabled={!nameInput.trim()} onPress={handleSaveName}>
+              {t('profile.saveName')}
+            </Button>
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.section}>
@@ -99,7 +122,7 @@ export default function ProfileScreen() {
             <SettingsRow
               title={t('profile.addPaymentMethod')}
               icon={<Plus color={colors.textPrimary} size={20} />}
-              onPress={() => console.log('TODO(Session 6): add payment method')}
+              onPress={() => console.log('TODO(Session 10): add payment method')}
             />
           </View>
         </Card>
@@ -152,7 +175,7 @@ export default function ProfileScreen() {
         variant="danger"
         fullWidth
         icon={<LogOut color={colors.onDanger} size={18} />}
-        onPress={() => console.log('TODO(Session 9): sign out')}
+        onPress={() => signOut()}
       >
         {t('profile.signOut')}
       </Button>
@@ -168,6 +191,11 @@ const styles = StyleSheet.create({
   header: {
     alignItems: 'center',
     gap: spacing.xs,
+  },
+  nameEntryRow: {
+    alignSelf: 'stretch',
+    gap: spacing.sm,
+    paddingTop: spacing.xs,
   },
   section: {
     gap: spacing.sm,

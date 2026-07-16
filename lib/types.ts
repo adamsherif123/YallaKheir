@@ -86,13 +86,20 @@ export type BudgetItem = {
 // Zakat is owed to eight categories of PERSON (Surah At-Tawbah 9:60), not to
 // categories of expense. "Heart surgery for a child" qualifies only if that
 // family is faqir or miskin. Eligibility is therefore a fact about the
-// recipient, attested by the administering NGO — not a boolean on the case.
+// recipient — not a boolean on the case.
+//
+// `category` and `attestedAt` stay REQUIRED on the eligible branch: a case
+// can never claim zakat eligibility without naming which asnaf category it
+// falls under and when that was attested. `attestedByNgoId` is nullable as
+// of Session 10B — the admin is now the accountable party and may attest to
+// eligibility himself, with no partner NGO vouching for it. This mirrors
+// the revised cases_zakat_eligibility_consistent CHECK exactly.
 export type ZakatEligibility =
   | { eligible: false }
   | {
       eligible: true;
       category: ZakatCategory;
-      attestedByNgoId: string;
+      attestedByNgoId: string | null;
       attestedAt: string;
     };
 
@@ -108,7 +115,9 @@ export type Case = {
   goalAmount: Piastres;
   raisedAmount: Piastres;
   deadline: string; // ISO date (date-only, e.g. "2026-07-31")
-  ngoId: string;
+  /** Nullable as of Session 10B — a case need not have an administering
+   * NGO. The NGO concept is retained for verified partners, not required. */
+  ngoId: string | null;
   budget: BudgetItem[];
   category: Category;
   featured: boolean;

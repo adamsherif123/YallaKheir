@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, ShieldCheck } from 'lucide-react-native';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,14 +10,16 @@ import { AnimatedCounter } from '@/components/AnimatedCounter';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
+import { ErrorState } from '@/components/ErrorState';
+import { LoadingState } from '@/components/LoadingState';
 import { ProgressBar } from '@/components/ProgressBar';
 import { Text } from '@/components/Text';
 import { formatCurrency, formatNumber, formatRelativeDays, toPiastres, type Locale } from '@/lib/format';
 import { useLocale } from '@/lib/i18n';
+import { fetchCaseById } from '@/lib/queries/cases';
+import { fetchNgoById } from '@/lib/queries/ngos';
+import { useAsync } from '@/lib/queries/useAsync';
 import { budgetTotal, isZakatEligible, percentFunded, type Case } from '@/lib/types';
-import { archivedCases } from '@/mocks/archivedCases';
-import { cases } from '@/mocks/cases';
-import { ngos } from '@/mocks/ngos';
 import { radius, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -27,27 +29,68 @@ const IMAGE_ASPECT_RATIO = 16 / 9;
 // Literal quick-donate amounts from the brief, in EGP.
 const QUICK_AMOUNTS_EGP = [50, 100, 250, 500];
 
-const ALL_CASES: Case[] = [...cases, ...archivedCases];
+type NgoInfo = { name: string; verified: boolean };
+type CaseDetailData = { caseItem: Case | null; ngo: NgoInfo | null };
 
-function findCase(id: string | undefined): Case | undefined {
-  return ALL_CASES.find((c) => c.id === id);
-}
-
-function resolveNgo(ngoId: string, locale: Locale): { name: string; verified: boolean } | null {
-  const ngo = ngos.find((n) => n.id === ngoId);
-  if (!ngo) return null;
-  return { name: locale === 'en' ? ngo.nameEn : ngo.name, verified: ngo.verified };
+async function fetchCaseDetailData(id: string, locale: Locale): Promise<CaseDetailData> {
+  const caseItem = await fetchCaseById(id);
+  if (!caseItem) return { caseItem: null, ngo: null };
+  // A case may have no administering NGO (Session 10B) — skip the lookup
+  // rather than querying for a null id. `ngo` stays null and the
+  // "Verified by" row below simply doesn't render.
+  const ngoRow = caseItem.ngoId ? await fetchNgoById(caseItem.ngoId) : null;
+  const ngo: NgoInfo | null = ngoRow ? { name: locale === 'en' ? ngoRow.nameEn : ngoRow.name, verified: ngoRow.verified } : null;
+  return { caseItem, ngo };
 }
 
 export default function CaseDetailScreen() {
+  const { colors } = useTheme();
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const caseItem = findCase(id);
 
-  if (!caseItem) {
+  const [refreshKey, setRefreshKey] = useState(0);
+  const state = useAsync(
+    () => (id ? fetchCaseDetailData(id, locale) : Promise.resolve<CaseDetailData>({ caseItem: null, ngo: null })),
+    [id, locale, refreshKey],
+  );
+
+  // Refetch on focus — same pattern as Home/Impact. Returning here from the
+  // donate flow after a successful donation must show the case's new
+  // raised_amount + progress bar; useAsync only refires when its deps
+  // change, and navigating back doesn't change id/locale on its own.
+  useFocusEffect(
+    useCallback(() => {
+      setRefreshKey((k) => k + 1);
+    }, []),
+  );
+
+  if (state.status === 'loading') {
+    return (
+      <View style={[styles.notFound, { backgroundColor: colors.bg, paddingTop: insets.top + spacing.lg }]}>
+        <LoadingState />
+      </View>
+    );
+  }
+
+  if (state.status === 'error') {
+    return (
+      <View style={[styles.notFound, { backgroundColor: colors.bg, paddingTop: insets.top + spacing.lg }]}>
+        <ErrorState />
+        <Button variant="secondary" onPress={() => router.back()}>
+          {t('common.back')}
+        </Button>
+      </View>
+    );
+  }
+
+  if (!state.data.caseItem) {
     return <NotFound />;
   }
 
-  return <CaseDetail caseItem={caseItem} />;
+  return <CaseDetail caseItem={state.data.caseItem} ngo={state.data.ngo} />;
 }
 
 function NotFound() {
@@ -71,7 +114,7 @@ function NotFound() {
   );
 }
 
-function CaseDetail({ caseItem }: { caseItem: Case }) {
+function CaseDetail({ caseItem, ngo }: { caseItem: Case; ngo: NgoInfo | null }) {
   const { colors } = useTheme();
   const { locale, isRTL } = useLocale();
   const { t } = useTranslation();
@@ -86,7 +129,6 @@ function CaseDetail({ caseItem }: { caseItem: Case }) {
   const story = locale === 'en' ? caseItem.storyEn : caseItem.story;
   const location = locale === 'en' ? caseItem.locationEn : caseItem.location;
   const outcome = locale === 'en' ? caseItem.outcomeEn : caseItem.outcome;
-  const ngo = resolveNgo(caseItem.ngoId, locale);
   const fraction = percentFunded(caseItem);
   const total = budgetTotal(caseItem);
   const showDonateUI = !caseItem.completed;
@@ -251,10 +293,19 @@ function CaseDetail({ caseItem }: { caseItem: Case }) {
               onPress={() => setSelectedAmount('custom')}
             />
           </ScrollView>
+          {/* A picked chip pre-fills the donate screen's amount (passed as
+              integer piastres, never a float); "Custom" or no selection
+              just opens it empty for the user to type into. */}
           <Button
             variant="primary"
             fullWidth
-            onPress={() => console.log('TODO(Session 4): donate', caseItem.id, selectedAmount)}
+            onPress={() =>
+              router.push(
+                typeof selectedAmount === 'number'
+                  ? `/donate/${caseItem.id}?amount=${toPiastres(selectedAmount)}`
+                  : `/donate/${caseItem.id}`,
+              )
+            }
           >
             {t('caseDetail.donate')}
           </Button>

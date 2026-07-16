@@ -7,20 +7,40 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import { Text } from '@/components/Text';
+import { useAuth } from '@/lib/AuthProvider';
+import { normalizePhoneNumber } from '@/lib/phone';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
-// UI shell only — no OTP, no validation, no auth SDK. Real phone-OTP
-// auth is a later session. The tabs remain directly reachable; nothing
-// is gated behind this screen yet.
 export default function SignInScreen() {
   const { colors } = useTheme();
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { signInWithOtp } = useAuth();
 
   const [phoneText, setPhoneText] = useState('');
-  const [email, setEmail] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleContinue = async () => {
+    setError(null);
+    const normalized = normalizePhoneNumber(phoneText);
+    if (!normalized.valid) {
+      setError(t('auth.errorInvalidPhone'));
+      return;
+    }
+
+    setSubmitting(true);
+    const { error: sendError } = await signInWithOtp(normalized.e164);
+    setSubmitting(false);
+
+    if (sendError) {
+      setError(t(sendError));
+      return;
+    }
+    router.push({ pathname: '/verify-otp', params: { phone: normalized.e164 } });
+  };
 
   return (
     <ScrollView
@@ -30,26 +50,21 @@ export default function SignInScreen() {
       <Stack.Screen options={{ headerShown: true, title: t('auth.signInTitle') }} />
 
       <View style={styles.fields}>
-        {/* Egypt is phone-first — the phone field leads. Numeric variant
-            without onChangeValue: same deliberate pattern as zakat's
-            gram inputs, gets the LTR + numeric-keyboard treatment
-            without money conversion, which doesn't apply to a phone
-            number. */}
+        {/* Phone variant, not numeric: numeric's decimal-pad has no "+",
+            which a phone number needs (e.g. "+20..."). Gets the same LTR
+            treatment as numeric, without money conversion, which doesn't
+            apply to a phone number either way. */}
         <Input
           label={t('auth.phoneLabel')}
-          variant="numeric"
+          variant="phone"
           value={phoneText}
           onChangeText={setPhoneText}
           placeholder="+20 1xx xxx xxxx"
+          error={error ?? undefined}
         />
-        <Input label={t('auth.emailLabel')} value={email} onChangeText={setEmail} placeholder="you@example.com" />
       </View>
 
-      <Button
-        variant="primary"
-        fullWidth
-        onPress={() => console.log('TODO(Session 9): sign in', phoneText, email)}
-      >
+      <Button variant="primary" fullWidth loading={submitting} disabled={!phoneText} onPress={handleContinue}>
         {t('auth.continueButton')}
       </Button>
 
